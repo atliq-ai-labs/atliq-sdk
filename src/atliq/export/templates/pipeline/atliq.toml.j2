@@ -1,0 +1,15 @@
+[project]
+kind = "pipeline"
+name = "<< name >>"
+entrypoint = "<< package >>.pipeline:pipeline"
+description = << description | tojson >>
+
+[sdk]
+version = "<< sdk_minor >>"
+
+[runtime]
+python = "<< python >>"
+memory_mb = << memory_mb >>
+timeout_s = << timeout_s >>
+egress = ["db:5432"]
+env = ["DATABASE_URL", "ATLIQ_MODEL_BASE_URL", "ATLIQ_MODEL_API_KEY"]

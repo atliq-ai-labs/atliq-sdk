@@ -1,0 +1,359 @@
+{
+  "$defs": {
+    "AnswerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "const": "numbered",
+          "default": "numbered",
+          "title": "Citations",
+          "type": "string"
+        },
+        "instructions": {
+          "default": "",
+          "title": "Instructions",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        }
+      },
+      "title": "AnswerSpec",
+      "type": "object"
+    },
+    "FiltersSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "mandatory": {
+          "additionalProperties": true,
+          "title": "Mandatory",
+          "type": "object"
+        }
+      },
+      "title": "FiltersSpec",
+      "type": "object"
+    },
+    "FusionSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "k": {
+          "default": 60,
+          "minimum": 1,
+          "title": "K",
+          "type": "integer"
+        },
+        "key": {
+          "default": "chunk_id",
+          "enum": [
+            "chunk_id",
+            "text"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "type": {
+          "const": "rrf",
+          "default": "rrf",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "FusionSpec",
+      "type": "object"
+    },
+    "MetadataRuleSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "path_regex": {
+          "title": "Path Regex",
+          "type": "string"
+        },
+        "set": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Set",
+          "type": "object"
+        }
+      },
+      "required": [
+        "path_regex",
+        "set"
+      ],
+      "title": "MetadataRuleSpec",
+      "type": "object"
+    },
+    "MetadataSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "MetadataSpec",
+      "type": "object"
+    },
+    "PipelineBody": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "$ref": "#/$defs/AnswerSpec"
+        },
+        "chunker": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StageSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "embedder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StageSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "filters": {
+          "$ref": "#/$defs/FiltersSpec"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StageSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "metadata_rules": {
+          "items": {
+            "$ref": "#/$defs/MetadataRuleSpec"
+          },
+          "title": "Metadata Rules",
+          "type": "array"
+        },
+        "parser": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StageSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rerank": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StageSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "retriever": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetrieverSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceSpec"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "transforms": {
+          "items": {
+            "$ref": "#/$defs/StageSpec"
+          },
+          "title": "Transforms",
+          "type": "array"
+        }
+      },
+      "title": "PipelineBody",
+      "type": "object"
+    },
+    "RetrieverSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "config": {
+          "additionalProperties": true,
+          "title": "Config",
+          "type": "object"
+        },
+        "fusion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FusionSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "hybrid",
+                "vector",
+                "keyword"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "top_k": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Top K"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "RetrieverSpec",
+      "type": "object"
+    },
+    "SourceSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "additionalProperties": true,
+          "title": "Config",
+          "type": "object"
+        },
+        "delete_missing": {
+          "default": false,
+          "title": "Delete Missing",
+          "type": "boolean"
+        },
+        "metadata_defaults": {
+          "additionalProperties": true,
+          "title": "Metadata Defaults",
+          "type": "object"
+        },
+        "name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ],
+      "title": "SourceSpec",
+      "type": "object"
+    },
+    "StageSpec": {
+      "additionalProperties": true,
+      "description": "``{type: <name>, ...params}``. Parameters may sit beside ``type`` or under ``config``.",
+      "properties": {
+        "config": {
+          "additionalProperties": true,
+          "title": "Config",
+          "type": "object"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "StageSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A pipeline spec document (``apiVersion: atliq.rag/v1``, ``kind: Pipeline``).",
+  "properties": {
+    "apiVersion": {
+      "const": "atliq.rag/v1",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "Pipeline",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/MetadataSpec"
+    },
+    "spec": {
+      "$ref": "#/$defs/PipelineBody"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata"
+  ],
+  "title": "PipelineSpec",
+  "type": "object"
+}

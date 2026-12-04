@@ -1,0 +1,66 @@
+apiVersion: atliq.agentbuilder/v1
+kind: Agent
+metadata:
+  id: refund-helper
+  name: Refund helper
+  description: Checks an order and issues a refund, with approval above a limit.
+spec:
+  model: default
+  instructions: |
+    You are a careful support assistant. Use only the information you are given.
+  input_schema: {type: object, required: [order_id, message], properties: {order_id: {type: string}, message: {type: string}}}
+  tools: [lookup_order, issue_refund]
+  limits: {max_steps: 25, timeout_s: 300}
+  budget:
+    max_cost: 0.25
+    max_total_tokens: 50000
+    on_exceed: raise
+  guardrails:
+    input: []
+    output: []
+    tool_input: []
+    tool_output: []
+  approvals:
+    policy:
+      rules:
+        - when: "{{ tool == 'issue_refund' and args.amount > 50000 }}"
+          require: {roles: [finance_lead, cfo], count: 2, separation_of_duties: true, expires_in_s: 86400}
+      default: allow
+  workflow:
+    start: lookup
+    steps:
+      - {id: lookup, type: tool, tool: lookup_order, args: {order_id: "{{ input.order_id }}"}, next: classify}
+      - id: classify
+        type: llm
+        prompt: "Does this message ask for a refund? Message: {{ input.message }}"
+        output: {format: json, schema: {type: object, required: [wants_refund], properties: {wants_refund: {type: boolean}}}}
+        next: route
+      - id: route
+        type: branch
+        cases:
+          - {when: "{{ not steps.classify.output.wants_refund }}", next: done_no}
+        default: approve
+      - id: approve
+        type: approval
+        title: Approve refund
+        summary: "Refund {{ steps.lookup.output.total }} on order {{ input.order_id }}"
+        payload: {amount: "{{ steps.lookup.output.total }}"}
+        editable: [amount]
+        policy:
+          rules:
+            - when: "{{ payload.amount > 50000 }}"
+              require: {roles: [finance_lead, cfo], count: 2, separation_of_duties: true, expires_in_s: 86400}
+            - when: "{{ payload.amount > 5000 }}"
+              require: {roles: [finance_lead], count: 1, separation_of_duties: true, expires_in_s: 86400}
+          default: allow
+        on_reject: done_rejected
+        next: refund
+      - id: refund
+        type: tool
+        tool: issue_refund
+        args: {order_id: "{{ input.order_id }}", amount: "{{ steps.approve.output.payload.amount }}"}
+        next: done_ok
+      - {id: done_ok, type: end, output: {status: refunded, refund: "{{ steps.refund.output }}"}}
+      - {id: done_rejected, type: end, output: {status: rejected}}
+      - {id: done_no, type: end, output: {status: no_refund_requested}}
+  ui: {positions: {lookup: {x: 0, y: 0}}}

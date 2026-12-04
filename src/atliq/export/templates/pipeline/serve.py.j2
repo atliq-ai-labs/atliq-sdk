@@ -1,0 +1,86 @@
+"""A small HTTP service around the pipeline: POST /query, POST /answer, GET /health.
+
+Run with ``uvicorn << package >>.serve:app``. If ATLIQ_PRINCIPAL_KEY is set, every request must carry a signed
+principal in ``X-Atliq-Principal`` (see ``atliq.agents.PrincipalSigner``); the principal reaches the pipeline's
+hooks, so a ``MandatoryFilters`` hook can scope queries to the caller. Without the key the service is anonymous.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel
+
+from atliq.agents.principal import verify_principal
+from atliq.errors import AtliqError, ConfigurationError, ConnectorError
+from atliq.rag import Answer, MandatoryFilterViolation, PipelineContext, QueryResult
+
+from .pipeline import pipeline
+from .settings import Settings
+
+app = FastAPI(title="<< name >>")
+settings = Settings.from_env()
+
+
+class QueryRequest(BaseModel):
+    query: str
+    top_k: int | None = None
+    mode: str | None = None
+    filters: dict[str, Any] | None = None
+
+
+class AnswerRequest(BaseModel):
+    question: str
+    top_k: int | None = None
+    mode: str | None = None
+    filters: dict[str, Any] | None = None
+    model: str | None = None
+    instructions: str | None = None
+
+
+def context_for(token: str | None) -> PipelineContext:
+    if settings.principal_key is None:
+        return PipelineContext()
+    if not token:
+        raise HTTPException(status_code=401, detail="X-Atliq-Principal header required")
+    try:
+        return PipelineContext(principal=verify_principal(token, settings.principal_key.encode()))
+    except AtliqError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+
+def to_http(exc: MandatoryFilterViolation | ConnectorError | ConfigurationError) -> HTTPException:
+    status = 403 if isinstance(exc, MandatoryFilterViolation) else 400
+    return HTTPException(status_code=status, detail=str(exc))
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok", "pipeline": pipeline.name}
+
+
+@app.post("/query")
+async def query(body: QueryRequest, x_atliq_principal: str | None = Header(default=None)) -> QueryResult:
+    ctx = context_for(x_atliq_principal)
+    try:
+        return await pipeline.query(body.query, top_k=body.top_k, mode=body.mode, filters=body.filters, ctx=ctx)
+    except (MandatoryFilterViolation, ConnectorError, ConfigurationError) as exc:
+        raise to_http(exc) from exc
+
+
+@app.post("/answer")
+async def answer(body: AnswerRequest, x_atliq_principal: str | None = Header(default=None)) -> Answer:
+    ctx = context_for(x_atliq_principal)
+    try:
+        return await pipeline.answer(
+            body.question,
+            top_k=body.top_k,
+            mode=body.mode,
+            filters=body.filters,
+            model=body.model,
+            instructions=body.instructions,
+            ctx=ctx,
+        )
+    except (MandatoryFilterViolation, ConnectorError, ConfigurationError) as exc:
+        raise to_http(exc) from exc

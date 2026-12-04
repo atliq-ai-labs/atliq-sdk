@@ -1,0 +1,29 @@
+"""Custom hooks. The spec in spec/pipeline.yaml needs none: static mandatory filters come from the spec.
+
+Hooks are plain functions that run in this process (they never run inside a hosted service). Registering any
+hook makes the pipeline code-native: it can no longer be turned back into a spec.
+"""
+
+from __future__ import annotations
+
+from atliq.rag import Pipeline
+
+
+def register_hooks(pipeline: Pipeline) -> None:
+    """Add hooks to ``pipeline``. Nothing is registered by default.
+
+    To restrict every query to the caller's tenant::
+
+        from atliq.rag import MandatoryFilters
+
+        pipeline.hooks.pre_query.append(
+            MandatoryFilters(lambda ctx: {"tenant": ctx.principal.claims["tenant"]})
+        )
+
+    To keep only hits whose metadata satisfies a condition (the filter language has no negation or ranges
+    in a hosted service, but your own process can apply any)::
+
+        from atliq.rag import PostFilter
+
+        pipeline.hooks.post_retrieve.append(PostFilter({"status": {"ne": "archived"}}))
+    """

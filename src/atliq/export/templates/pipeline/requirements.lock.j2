@@ -1,0 +1,10 @@
+# Pinned requirements for the container build.
+#
+# This file pins the SDK only. Regenerate it with every transitive dependency pinned and hashed:
+#
+#     uv pip compile pyproject.toml --extra dev --generate-hashes -o requirements.lock
+#
+atliq-sdk[rag]==<< sdk_version >>
+fastapi>=0.110
+uvicorn>=0.29
+pyyaml>=6

@@ -1,0 +1,22 @@
+.PHONY: install test ingest serve lock docker-up docker-ingest
+
+install:
+	pip install -e ".[dev]"
+
+test:
+	python -m pytest -q
+
+ingest:
+	PYTHONPATH=src python -m << package >>.ingest
+
+serve:
+	PYTHONPATH=src uvicorn << package >>.serve:app --reload
+
+lock:
+	uv pip compile pyproject.toml --extra dev --generate-hashes -o requirements.lock
+
+docker-up:
+	docker compose up --build
+
+docker-ingest:
+	docker compose --profile ingest run --rm ingest

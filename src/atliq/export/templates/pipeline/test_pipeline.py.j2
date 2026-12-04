@@ -1,0 +1,78 @@
+"""Offline tests: the spec validates, the pipeline ingests and answers with an in-memory index and a hash embedder
+(no database, no model server, no downloads). Run with ``pytest``."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from atliq.rag import HashEmbedder, InMemoryIndex, NumberedCitationAnswerer, Pipeline
+from atliq.rag.spec import validate_pipeline_spec
+from atliq.testing import MockModel, text
+
+from << package >>.pipeline import load_spec
+
+ROOT = Path(__file__).resolve().parents[1]
+QUERIES = [json.loads(line) for line in (Path(__file__).parent / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+<% if has_documents %>
+DATA = ROOT / "data"
+<% else %>
+SAMPLE = "# Sample\n\nAnnual plans can be refunded within thirty days of purchase. Contact support to start a refund."
+<% endif %>
+
+
+def offline_pipeline(answer: str = "Refunds are possible within thirty days [1].") -> Pipeline:
+    spec = copy.deepcopy(load_spec())
+    spec["spec"].setdefault("filters", {})["mandatory"] = {}  # the tests ingest documents without tenant metadata
+    return Pipeline.from_spec(
+        spec,
+        overrides={
+            "index": InMemoryIndex(),
+            "embedder": HashEmbedder(),
+            "transforms": [],
+            "answerer": NumberedCitationAnswerer(MockModel([text(answer)] * 8)),
+        },
+    )
+
+
+async def ingested() -> Pipeline:
+    pipeline = offline_pipeline()
+<% if has_documents %>
+    report = await pipeline.ingest(DATA)
+<% else %>
+    report = await pipeline.ingest(SAMPLE.encode(), filename="sample.md", external_id="sample.md")
+<% endif %>
+    assert report.documents >= 1 and not report.failed, report
+    return pipeline
+
+
+def test_spec_is_valid() -> None:
+    report = validate_pipeline_spec(load_spec())
+    assert report.ok, report.errors
+
+
+def test_spec_round_trips_through_the_sdk() -> None:
+    spec = load_spec()
+    pipeline = Pipeline.from_spec(spec, overrides={"index": InMemoryIndex(), "embedder": HashEmbedder()})
+    written = pipeline.to_spec()
+    assert written["metadata"]["name"] == spec["metadata"]["name"]
+    assert validate_pipeline_spec(written).ok
+
+
+@pytest.mark.parametrize("case", QUERIES, ids=[q["query"][:40] for q in QUERIES])
+async def test_queries_find_their_documents(case: dict[str, Any]) -> None:
+    pipeline = await ingested()
+    result = await pipeline.query(case["query"], top_k=5)
+    assert result.hits, "no hits"
+    if case.get("expect"):  # lines without an expectation (recorded query texts) only need to find something
+        assert any(case["expect"].lower() in hit.text.lower() for hit in result.hits)
+
+
+async def test_answers_cite_their_sources() -> None:
+    pipeline = await ingested()
+    answer = await pipeline.answer(QUERIES[0]["query"])
+    assert answer.answer and answer.citations and answer.citations[0].chunk_id

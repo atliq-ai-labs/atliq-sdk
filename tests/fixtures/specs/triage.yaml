@@ -1,0 +1,50 @@
+apiVersion: atliq.agentbuilder/v1
+kind: Agent
+metadata:
+  id: support-triage
+  name: Support triage
+  description: Routes a support message, researches it with a tool, and answers.
+spec:
+  model: default
+  instructions: You triage support messages for a careful team.
+  input_schema:
+    type: object
+    required: [message, urgent]
+    properties:
+      message: {type: string}
+      urgent: {type: boolean}
+  tools: [search_kb, delete_ticket]
+  limits: {max_steps: 20, timeout_s: 120}
+  budget: {max_total_tokens: 100000, on_exceed: raise}
+  guardrails:
+    input: [{name: pii, config: {action: redact}}]
+    output: [{name: max_length, config: {chars: 2000}}]
+  approvals:
+    policy:
+      rules:
+        - when: "{{ tool | glob('delete_*') }}"
+          require: {roles: [admin], count: 1}
+      default: allow
+  workflow:
+    start: summarize
+    steps:
+      - id: summarize
+        type: llm
+        prompt: "Summarize in one line: {{ input.message }}"
+        next: route
+      - id: route
+        type: branch
+        cases:
+          - {when: "{{ input.urgent }}", next: research}
+        default: reply
+      - id: research
+        type: agent
+        prompt: "Find help articles for: {{ steps.summarize.output.text }}"
+        tools: [search_kb]
+        max_iterations: 4
+        next: reply
+      - id: reply
+        type: llm
+        prompt: "Write a reply to the customer. Context: {{ steps.summarize.output.text }}"
+        next: done
+      - {id: done, type: end, output: {reply: "{{ steps.reply.output.text }}"}}

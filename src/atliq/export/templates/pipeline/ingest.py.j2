@@ -1,0 +1,24 @@
+"""Ingest the sources configured in spec/pipeline.yaml: ``python -m << package >>.ingest``."""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+
+from .pipeline import pipeline
+
+
+async def main() -> int:
+    async with pipeline:
+        report = await pipeline.ingest_sources()
+    print(
+        f"documents={report.documents} chunks={report.chunks} duplicates={report.duplicates} "
+        f"skipped={report.skipped} failed={len(report.failed)}"
+    )
+    for failure in report.failed:
+        print(f"  failed: {failure['document']}: {failure['error']}", file=sys.stderr)
+    return 1 if report.failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))

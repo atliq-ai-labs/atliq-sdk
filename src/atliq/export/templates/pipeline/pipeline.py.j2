@@ -1,0 +1,53 @@
+"""Builds the pipeline from spec/pipeline.yaml and the environment. The entrypoint object is ``pipeline``."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from atliq.agents.models import OpenAICompatible
+from atliq.agents.models.base import ModelRegistry
+from atliq.rag import Pipeline
+
+from .hooks import register_hooks
+from .settings import Settings
+
+SPEC_PATH = Path(__file__).resolve().parents[2] / "spec" / "pipeline.yaml"
+
+
+def load_spec(path: Path = SPEC_PATH) -> dict[str, Any]:
+    loaded: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return loaded
+
+
+def build_pipeline(
+    settings: Settings | None = None,
+    *,
+    spec: dict[str, Any] | None = None,
+    overrides: Mapping[str, Any] | None = None,
+) -> Pipeline:
+    """The spec's pipeline with custom hooks registered. ``overrides`` replaces stages by name (tests use it to
+    swap in an in-memory index and a hash embedder); no connection is opened until the pipeline is used."""
+    settings = settings or Settings.from_env()
+    models = None
+    if settings.model_base_url:
+        models = ModelRegistry(
+            {
+                "default": OpenAICompatible(
+                    base_url=settings.model_base_url,
+                    api_key=settings.model_api_key,
+                    model=settings.model_name,
+                )
+            }
+        )
+    env = {"DATABASE_URL": settings.database_url, **os.environ}
+    built = Pipeline.from_spec(spec or load_spec(), models=models, env=env, overrides=overrides)
+    register_hooks(built)
+    return built
+
+
+pipeline = build_pipeline()

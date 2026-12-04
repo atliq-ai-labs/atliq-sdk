@@ -1,0 +1,49 @@
+# << name >>
+
+<< description or "An Atliq RAG pipeline." >>
+
+This project was generated from the pipeline spec in `spec/pipeline.yaml` by `atliq.export.render_pipeline_project`.
+It runs the same engine as the hosted service: `src/<< package >>/pipeline.py` loads the spec with
+`Pipeline.from_spec`.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `spec/pipeline.yaml` | the pipeline: chunker, embedder, index, retriever, transforms, rerank, answer, filters, sources |
+| `src/<< package >>/pipeline.py` | builds the pipeline (`pipeline` is the entrypoint object) |
+| `src/<< package >>/hooks.py` | where custom hooks go (none are needed for a spec pipeline) |
+| `src/<< package >>/settings.py` | environment-driven settings |
+| `src/<< package >>/serve.py` | FastAPI app: `POST /query`, `POST /answer`, `GET /health` |
+| `src/<< package >>/ingest.py` | ingests the configured sources |
+| `tests/` | offline tests (in-memory index, hash embedder, mock model) and `queries.jsonl` |
+<% if has_documents %>| `data/` | the original documents |
+<% endif %>
+## Run
+
+```bash
+cp .env.example .env            # fill in DATABASE_URL and the model endpoint
+make install
+make test                       # offline: no database, no model server
+make ingest                     # needs PostgreSQL with the pgvector extension
+make serve                      # http://localhost:8000/docs
+```
+
+With Docker: `docker compose up --build` starts PostgreSQL (pgvector) and the service;
+`docker compose --profile ingest run --rm ingest` ingests the sources.
+
+## Configuration
+
+* `DATABASE_URL`: PostgreSQL with pgvector (the pgvector index also reads `ATLIQ_RAG_DSN`).
+* `ATLIQ_MODEL_BASE_URL`, `ATLIQ_MODEL_API_KEY`, `ATLIQ_MODEL`: an OpenAI-compatible endpoint registered as the
+  model alias `default`, used for answers and for model-based stages.
+* `ATLIQ_PRINCIPAL_KEY`: when set, `/query` and `/answer` require a signed `X-Atliq-Principal` header.
+
+Secrets are never written to the spec; reference them as `${NAME}` and they resolve from the environment.
+
+## Notes
+
+* `requirements.lock` pins the SDK only. Regenerate it fully pinned and hashed with `make lock`.
+* Hooks registered in `hooks.py` run in this process. A pipeline with custom hooks can no longer be written back
+  to a spec.
+* See the platform's Known limitations page for what the hosted service does not do.

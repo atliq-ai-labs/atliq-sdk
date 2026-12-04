@@ -1,0 +1,2 @@
+# Fixture lock file (the tests never install from it).
+atliq-sdk==1.0.0

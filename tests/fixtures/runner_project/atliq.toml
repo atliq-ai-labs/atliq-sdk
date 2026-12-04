@@ -1,0 +1,15 @@
+[project]
+kind = "agent"
+name = "runner-fixture"
+entrypoint = "fixture_agent.agent:agent"
+description = "Fixture project for the runner, deploy and CLI tests."
+
+[sdk]
+version = "1.0"
+
+[runtime]
+python = ">=3.10"
+memory_mb = 256
+timeout_s = 120
+egress = ["tools:8810"]
+env = ["FIXTURE_LOG"]

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atliq-example-search"
+version = "0.1.0"
+description = "A tiny connector package used by the SDK's own tests."
+requires-python = ">=3.10"
+dependencies = ["atliq-sdk>=1.0,<2"]
+
+[project.entry-points."atliq.connectors"]
+example-search = "atliq_example_search:ExampleSearchRetriever"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atliq_example_search"]
